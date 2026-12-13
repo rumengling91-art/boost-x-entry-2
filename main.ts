@@ -1,0 +1,32 @@
+import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const botDir = process.env.MAKEFUN_BOT_DIR ?? ".";
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+const source = join(botDir, "POSTS.json");
+const raw = readFileSync(source, "utf8");
+
+function validate(data: unknown): string[] {
+  if (typeof data !== "object" || data === null) {
+    throw new Error("POSTS.json must hold an object");
+  }
+  const posts = (data as { posts?: unknown }).posts;
+  if (!Array.isArray(posts) || posts.length < 1 || posts.length > 4) {
+    throw new Error("POSTS.json must list 1 to 4 posts");
+  }
+  const pattern = /^https:\/\/x\.com\/[A-Za-z0-9_]+\/status\/\d+$/;
+  const seen = new Set<string>();
+  for (const post of posts) {
+    if (typeof post !== "string" || !pattern.test(post)) {
+      throw new Error(`not an X post address: ${String(post)}`);
+    }
+    if (seen.has(post)) throw new Error(`duplicate post: ${post}`);
+    seen.add(post);
+  }
+  return posts as string[];
+}
+
+const posts = validate(JSON.parse(raw));
+mkdirSync(outputDir, { recursive: true });
+copyFileSync(source, join(outputDir, "POSTS.json"));
+console.log(`POSTS.json copied to output (${posts.length} posts)`);
